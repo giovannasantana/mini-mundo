@@ -1,0 +1,49 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "${APP_PORT:-8080}:8080"
+      - "5005:5005"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/minimundo
+      DB_USER: minimundo
+      DB_PASSWORD: minimundo
+      JWT_SECRET: ${JWT_SECRET:-mini-mundo-development-secret-change-me-0123456789}
+    volumes:
+      - .:/workspace
+      - maven-cache:/root/.m2
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: minimundo
+      POSTGRES_USER: minimundo
+      POSTGRES_PASSWORD: minimundo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minimundo -d minimundo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    profiles: ["test"]
+    command: ["mvn", "-B", "test"]
+    volumes:
+      - .:/workspace
+      - maven-cache:/root/.m2
+
+volumes:
+  maven-cache:
+  postgres-dev-data:
